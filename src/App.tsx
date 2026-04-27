@@ -73,6 +73,7 @@ const REV_SHARE = 0.8
 
 // ── Formatters ─────────────────────────────────────────────────────────────────
 const fmt$   = (n: number) => n === 0 ? '$0' : `$${Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(n)}`
+const fmt$d  = (n: number) => `$${Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)}`
 const fmtPct = (n: number) => isFinite(n) && !isNaN(n) ? `${(n * 100).toFixed(1)}%` : '—'
 const fmtNum = (n: number) => Intl.NumberFormat('en-US').format(n)
 const fmtK   = (n: number) => n >= 1_000_000 ? `${(n/1_000_000).toFixed(1)}M` : n >= 1_000 ? `${(n/1_000).toFixed(1)}K` : `${n}`
@@ -144,6 +145,7 @@ const NAV = [
   { label: 'Channel Overview',     path: '/overview',          icon: <BarChart2 size={14}/> },
   { label: 'Source Scorecard',     path: '/sources',           icon: <Users size={14}/> },
   { label: 'Publisher Scorecard',  path: '/publishers',        icon: <Users size={14}/> },
+  { label: 'Campaign Scorecard',   path: '/campaigns',         icon: <BarChart2 size={14}/> },
   { section: 'Funnels' },
   { label: 'Ping → Lead Funnel',   path: '/acceptance-funnel', icon: <TrendingUp size={14}/> },
   { label: 'Lead → Close Funnel',  path: '/downstream-funnel', icon: <TrendingUp size={14}/> },
@@ -296,6 +298,7 @@ export default function App() {
           <Route path="/overview"          element={<Overview totals={totals}/>}/>
           <Route path="/sources"           element={<Scorecard title="Source Scorecard" rows={filtered} group="sourceName"/>}/>
           <Route path="/publishers"        element={<Scorecard title="Publisher Scorecard" rows={filtered} group="publisherId"/>}/>
+          <Route path="/campaigns"         element={<CampaignScorecard rows={filtered}/>}/>
           <Route path="/acceptance-funnel" element={<AcceptanceFunnel rows={filtered} rejection={rejection}/>}/>
           <Route path="/downstream-funnel" element={<DownstreamFunnel rows={filtered}/>}/>
           <Route path="/segments"          element={<SegmentAnalysis segments={segments}/>}/>
@@ -421,8 +424,8 @@ function Overview({totals}:{totals:ReturnType<typeof kpi>;rows?:Row[]}) {
         <Tile label="Client Revenue"   value={fmt$(totals.clientRevenue)}/>
         <Tile label="Spend"            value={fmt$(totals.spend)}/>
         <Tile label="Joined Leads"     value={fmtNum(totals.leads)}/>
-        <Tile label="Internal RPL"     value={fmt$(totals.internalRpl)}/>
-        <Tile label="CPL"              value={fmt$(totals.cpl)}/>
+        <Tile label="Internal RPL"     value={fmt$d(totals.internalRpl)}/>
+        <Tile label="CPL"              value={fmt$d(totals.cpl)}/>
         <Tile label="1D Meeting Rate"  value={fmtPct(totals.oneDayRate)}/>
         <Tile label="Qualification Rate" value={fmtPct(totals.qualificationRate)}/>
         <Tile label="Lead-to-Meeting"  value={fmtPct(totals.leadToMeetingRate)}/>
@@ -495,8 +498,8 @@ function Scorecard({title,rows,group}:{title:string;rows:Row[];group:keyof Row})
     {accessorKey:'internalRevenue',header:'Int Rev', cell:c=>fmt$(c.getValue() as number)},
     {accessorKey:'internalRoas',header:'Int ROAS',
       cell:c=><span className={(c.getValue() as number)<1.3?'danger':'ok'}>{fmtPct(c.getValue() as number)}</span>},
-    {accessorKey:'cpl',        header:'CPL',        cell:c=>fmt$(c.getValue() as number)},
-    {accessorKey:'internalRpl',header:'Int RPL',    cell:c=>fmt$(c.getValue() as number)},
+    {accessorKey:'cpl',        header:'CPL',        cell:c=>fmt$d(c.getValue() as number)},
+    {accessorKey:'internalRpl',header:'Int RPL',    cell:c=>fmt$d(c.getValue() as number)},
     {accessorKey:'qualificationRate',header:'Qual %', cell:c=>fmtPct(c.getValue() as number)},
     {accessorKey:'leadToMeetingRate',header:'L2M %',  cell:c=>fmtPct(c.getValue() as number)},
     {accessorKey:'oneDayRate', header:'1D Mtg %',   cell:c=>fmtPct(c.getValue() as number)},
@@ -533,6 +536,107 @@ function Scorecard({title,rows,group}:{title:string;rows:Row[];group:keyof Row})
         ))}</tbody>
       </table>
       <Pagination table={table}/>
+    </div>
+  )
+}
+
+// ── Campaign Scorecard ─────────────────────────────────────────────────────────
+function CampaignScorecard({rows}:{rows:Row[]}) {
+  const [sorting,setSorting] = useState<SortingState>([{id:'leads',desc:true}])
+  const data = useMemo(()=>aggregateBy(rows,'campaignId'),[rows])
+
+  const cols = useMemo<ColumnDef<SR>[]>(()=>[
+    {accessorKey:'id',           header:'Campaign',   size:120},
+    {accessorKey:'pings',        header:'Pings',      cell:c=>fmtK(c.getValue() as number)},
+    {accessorKey:'pingsAccepted',header:'Ping Acc',   cell:c=>fmtK(c.getValue() as number)},
+    {accessorKey:'pingAcceptRate',header:'Ping %',    cell:c=>fmtPct(c.getValue() as number)},
+    {accessorKey:'posts',        header:'Posts',      cell:c=>fmtK(c.getValue() as number)},
+    {accessorKey:'leads',        header:'Leads',      cell:c=>fmtNum(c.getValue() as number)},
+    {accessorKey:'spend',        header:'Spend',      cell:c=>fmt$(c.getValue() as number)},
+    {accessorKey:'clientRevenue',header:'Client Rev', cell:c=>fmt$(c.getValue() as number)},
+    {accessorKey:'internalRevenue',header:'Int Rev',  cell:c=>fmt$(c.getValue() as number)},
+    {accessorKey:'internalRoas', header:'Int ROAS',
+      cell:c=><span className={(c.getValue() as number)<1.3?'danger':'ok'}>{fmtPct(c.getValue() as number)}</span>},
+    {accessorKey:'cpl',          header:'CPL',        cell:c=>fmt$d(c.getValue() as number)},
+    {accessorKey:'internalRpl',  header:'Int RPL',    cell:c=>fmt$d(c.getValue() as number)},
+    {accessorKey:'qualificationRate',header:'Qual %', cell:c=>fmtPct(c.getValue() as number)},
+    {accessorKey:'leadToMeetingRate',header:'L2M %',  cell:c=>fmtPct(c.getValue() as number)},
+    {accessorKey:'oneDayRate',   header:'1D Mtg %',   cell:c=>fmtPct(c.getValue() as number)},
+    {accessorKey:'badLeadRate',  header:'Bad %',
+      cell:c=><span className={(c.getValue() as number)>0.05?'danger':''}>{fmtPct(c.getValue() as number)}</span>},
+    {accessorKey:'dupRate',      header:'Dup %',      cell:c=>fmtPct(c.getValue() as number)},
+  ],[])
+
+  const table = useReactTable({data,columns:cols,state:{sorting},onSortingChange:setSorting,
+    getCoreRowModel:getCoreRowModel(),getSortedRowModel:getSortedRowModel(),
+    getPaginationRowModel:getPaginationRowModel(),initialState:{pagination:{pageSize:50}}})
+
+  // Bar chart — top campaigns by leads
+  const chartData = [...data].sort((a,b)=>b.leads-a.leads).slice(0,8)
+
+  return (
+    <div className="page-stack">
+      <div className="grid">
+        {data.filter(c=>c.id!=='Unknown').map(c=>(
+          <Tile key={c.id} label={c.id} value={fmtNum(c.leads)+' leads'}
+            target={`CPL ${fmt$d(c.cpl)} · ROAS ${fmtPct(c.internalRoas)}`}
+            variant={c.internalRoas>=1.3?'good':c.leads>0?'warn':'neutral'}/>
+        ))}
+      </div>
+
+      {chartData.length>0 && (
+        <div className="two-col">
+          <div className="card">
+            <h4>Leads by Campaign</h4>
+            <ResponsiveContainer width="100%" height={200}>
+              <ComposedChart data={chartData} layout="vertical" margin={{left:8,right:8,top:0,bottom:0}}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" horizontal={false}/>
+                <XAxis type="number" tick={{fontSize:11}}/>
+                <YAxis dataKey="id" type="category" width={80} tick={{fontSize:11}}/>
+                <Tooltip formatter={(v)=>fmtNum(Number(v))}/>
+                <Bar dataKey="leads" fill="#3B82F6" radius={[0,3,3,0]} name="Leads"/>
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="card">
+            <h4>CPL by Campaign</h4>
+            <ResponsiveContainer width="100%" height={200}>
+              <ComposedChart data={chartData.filter(r=>r.leads>0)} layout="vertical" margin={{left:8,right:8,top:0,bottom:0}}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" horizontal={false}/>
+                <XAxis type="number" tick={{fontSize:11}} tickFormatter={v=>`$${v}`}/>
+                <YAxis dataKey="id" type="category" width={80} tick={{fontSize:11}}/>
+                <Tooltip formatter={(v)=>fmt$d(Number(v))}/>
+                <Bar dataKey="cpl" fill="#F59E0B" radius={[0,3,3,0]} name="CPL"/>
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
+
+      <div className="card" style={{overflowX:'auto'}}>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:14}}>
+          <h3 style={{margin:0}}>Campaign Scorecard <span style={{fontWeight:400,fontSize:12,color:'var(--text-muted)'}}>({data.length} campaigns)</span></h3>
+          <span style={{fontSize:11,color:'var(--text-subtle)'}}>Revenue & funnel = joined leads only</span>
+        </div>
+        <table>
+          <thead>{table.getHeaderGroups().map(hg=>(
+            <tr key={hg.id}>{hg.headers.map(h=>(
+              <th key={h.id} style={{cursor:'pointer'}} onClick={h.column.getToggleSortingHandler()}>
+                {flexRender(h.column.columnDef.header,h.getContext())}
+                {h.column.getIsSorted()==='asc'?' ↑':h.column.getIsSorted()==='desc'?' ↓':''}
+              </th>
+            ))}</tr>
+          ))}</thead>
+          <tbody>{table.getRowModel().rows.map(r=>(
+            <tr key={r.id}>{r.getVisibleCells().map(c=>(
+              <td key={c.id} style={{whiteSpace:'nowrap'}}>
+                {c.column.columnDef.cell?flexRender(c.column.columnDef.cell,c.getContext()):String(c.getValue()??'')}
+              </td>
+            ))}</tr>
+          ))}</tbody>
+        </table>
+        <Pagination table={table}/>
+      </div>
     </div>
   )
 }
@@ -669,8 +773,8 @@ function SegmentAnalysis({segments}:{segments:SegmentsRollup}) {
         if(leadCount===0) return <span className="muted">—</span>
         return <span className={v<1.3?'danger':'ok'}>{fmtPct(v)}</span>
       }},
-    {accessorKey:'cpl',          header:'CPL',        cell:c=>c.row.original.leads>0?fmt$(c.getValue() as number):'—'},
-    {accessorKey:'internalRpl',  header:'Int RPL',    cell:c=>c.row.original.leads>0?fmt$(c.getValue() as number):'—'},
+    {accessorKey:'cpl',          header:'CPL',        cell:c=>c.row.original.leads>0?fmt$d(c.getValue() as number):'—'},
+    {accessorKey:'internalRpl',  header:'Int RPL',    cell:c=>c.row.original.leads>0?fmt$d(c.getValue() as number):'—'},
     {accessorKey:'qualificationRate',header:'Qual %', cell:c=>c.row.original.leads>0?fmtPct(c.getValue() as number):'—'},
     {accessorKey:'leadToMeetingRate',header:'L2M %',  cell:c=>c.row.original.leads>0?fmtPct(c.getValue() as number):'—'},
     {accessorKey:'oneDayRate',   header:'1D Mtg %',   cell:c=>c.row.original.leads>0?fmtPct(c.getValue() as number):'—'},
