@@ -42,7 +42,14 @@ type SegRow = {
   listings: number; closes: number; badLeads: number; duplicates: number
 }
 
-type SegmentsRollup = Record<string, SegRow[]>
+// Flat per-day segment record from segments_daily.json
+type DailySeg = {
+  date: string; dim: string; value: string
+  pings: number; pingsAccepted: number
+  leads: number; spend: number; clientRevenue: number
+  qualified: number; meetings: number; oneDayMeetings: number
+  listings: number; closes: number; badLeads: number; duplicates: number
+}
 
 type Filters = {
   dateFrom: string; dateTo: string
@@ -159,11 +166,11 @@ const NAV = [
 
 // ── App ────────────────────────────────────────────────────────────────────────
 export default function App() {
-  const [rows, setRows]             = useState<Row[]>([])
-  const [segments, setSegments]     = useState<SegmentsRollup>({})
-  const [joinDiag, setJoinDiag]     = useState<JoinDiagnostic | null>(null)
-  const [compliance, setCompliance] = useState<ComplianceException[]>([])
-  const [rejection, setRejection]   = useState<RejectionReasons | null>(null)
+  const [rows, setRows]               = useState<Row[]>([])
+  const [segmentsDaily, setSegsDaily] = useState<DailySeg[]>([])
+  const [joinDiag, setJoinDiag]       = useState<JoinDiagnostic | null>(null)
+  const [compliance, setCompliance]   = useState<ComplianceException[]>([])
+  const [rejection, setRejection]     = useState<RejectionReasons | null>(null)
   const [loading, setLoading]       = useState(true)
   const [updatedAt, setUpdatedAt]   = useState(new Date())
 
@@ -189,10 +196,10 @@ export default function App() {
       fetch('/data/join_diagnostic.json').then(r=>r.json()),
       fetch('/data/compliance_exceptions.json').then(r=>r.json()),
       fetch('/data/rejection_reasons.json').then(r=>r.json()),
-      fetch('/data/segments_rollup.json').then(r=>r.json()),
+      fetch('/data/segments_daily.json').then(r=>r.json()),
     ]).then(([rollup, diag, comp, rej, segs]) => {
       setRows(rollup); setJoinDiag(diag); setCompliance(comp)
-      setRejection(rej); setSegments(segs)
+      setRejection(rej); setSegsDaily(segs)
       setUpdatedAt(new Date()); setLoading(false)
     }).catch(()=>setLoading(false))
   }
@@ -301,7 +308,7 @@ export default function App() {
           <Route path="/campaigns"         element={<CampaignScorecard rows={filtered}/>}/>
           <Route path="/acceptance-funnel" element={<AcceptanceFunnel rows={filtered} rejection={rejection}/>}/>
           <Route path="/downstream-funnel" element={<DownstreamFunnel rows={filtered}/>}/>
-          <Route path="/segments"          element={<SegmentAnalysis segments={segments}/>}/>
+          <Route path="/segments"          element={<SegmentAnalysis rows={filtered} segmentsDaily={segmentsDaily} dateFrom={filters.dateFrom} dateTo={filters.dateTo}/>}/>
           <Route path="/campaign-zip"      element={<CampaignZip rows={filtered}/>}/>
           <Route path="/compliance"        element={<CompliancePage exceptions={compliance} filters={filters}/>}/>
           <Route path="/trends"            element={<Trends rows={filtered}/>}/>
@@ -746,16 +753,62 @@ function DownstreamFunnel({rows}:{rows:Row[]}) {
 
 // ── Page: Segment Analysis ─────────────────────────────────────────────────────
 const DIM_LABELS: Record<string,string> = {
+  zipTier: 'Zip Tier', campaignId: 'Campaign',
   device_type: 'Device Type', device_os: 'Device OS', browser: 'Browser',
-  state: 'State', zip_tier: 'Zip Tier', user_type: 'User Type',
+  state: 'State', user_type: 'User Type',
 }
 
-function SegmentAnalysis({segments}:{segments:SegmentsRollup}) {
-  const dims = Object.keys(segments)
-  const [activeDim, setActiveDim] = useState(dims[0] ?? 'device_type')
-  const rows = (segments[activeDim] ?? []).map(segKpi)
+// Dims from rollup rows (already date-filtered) vs dims from segments_daily (need date filter)
+const ROW_DIMS  = new Set(['zipTier','campaignId'])
+const DAILY_DIMS = ['device_type','device_os','browser','state','user_type']
+const ALL_DIMS   = ['zipTier','campaignId',...DAILY_DIMS]
 
+function rowsToSegRows(rows: Row[], key: keyof Row): SegRow[] {
+  const map = new Map<string,Row[]>()
+  rows.forEach(r=>{ const k=String(r[key]??''); map.set(k,[...(map.get(k)??[]),r]) })
+  return [...map.entries()].map(([value,set])=>{
+    const m = kpi(set)
+    return { value, pings:m.pings, pingsAccepted:m.pingsAccepted, leads:m.leads,
+             spend:m.spend, clientRevenue:m.clientRevenue, qualified:m.qualified,
+             meetings:m.meetings, oneDayMeetings:m.oneDayMeetings, listings:m.listings,
+             closes:m.closes, badLeads:m.badLeads, duplicates:m.duplicates }
+  }).sort((a,b)=>b.leads-a.leads)
+}
+
+function dailyToSegRows(daily: DailySeg[], dim: string, dateFrom: string, dateTo: string): SegRow[] {
+  const map = new Map<string,SegRow>()
+  daily.forEach(d=>{
+    if(d.dim !== dim) return
+    if(dateFrom && d.date < dateFrom) return
+    if(dateTo   && d.date > dateTo)   return
+    const e = map.get(d.value)
+    if(!e) {
+      map.set(d.value, { value:d.value, pings:d.pings, pingsAccepted:d.pingsAccepted,
+        leads:d.leads, spend:d.spend, clientRevenue:d.clientRevenue, qualified:d.qualified,
+        meetings:d.meetings, oneDayMeetings:d.oneDayMeetings, listings:d.listings,
+        closes:d.closes, badLeads:d.badLeads, duplicates:d.duplicates })
+    } else {
+      e.pings+=d.pings; e.pingsAccepted+=d.pingsAccepted; e.leads+=d.leads
+      e.spend+=d.spend; e.clientRevenue+=d.clientRevenue; e.qualified+=d.qualified
+      e.meetings+=d.meetings; e.oneDayMeetings+=d.oneDayMeetings; e.listings+=d.listings
+      e.closes+=d.closes; e.badLeads+=d.badLeads; e.duplicates+=d.duplicates
+    }
+  })
+  return [...map.values()].sort((a,b)=>b.leads-a.leads)
+}
+
+function SegmentAnalysis({rows,segmentsDaily,dateFrom,dateTo}:{
+  rows:Row[]; segmentsDaily:DailySeg[]; dateFrom:string; dateTo:string
+}) {
+  const [activeDim, setActiveDim] = useState('zipTier')
   const [sorting,setSorting] = useState<SortingState>([{id:'leads',desc:true}])
+
+  const segRows = useMemo(()=>{
+    if(ROW_DIMS.has(activeDim)) return rowsToSegRows(rows, activeDim as keyof Row)
+    return dailyToSegRows(segmentsDaily, activeDim, dateFrom, dateTo)
+  }, [rows, segmentsDaily, activeDim, dateFrom, dateTo])
+
+  const data = segRows.map(segKpi)
 
   const cols = useMemo<ColumnDef<ReturnType<typeof segKpi>>[]>(()=>[
     {accessorKey:'value',        header:DIM_LABELS[activeDim]??activeDim, size:140},
@@ -769,35 +822,32 @@ function SegmentAnalysis({segments}:{segments:SegmentsRollup}) {
     {accessorKey:'internalRoas', header:'Int ROAS',
       cell:c=>{
         const v = c.getValue() as number
-        const leadCount = (c.row.original as ReturnType<typeof segKpi>).leads
-        if(leadCount===0) return <span className="muted">—</span>
+        if(c.row.original.leads===0) return <span className="muted">—</span>
         return <span className={v<1.3?'danger':'ok'}>{fmtPct(v)}</span>
       }},
-    {accessorKey:'cpl',          header:'CPL',        cell:c=>c.row.original.leads>0?fmt$d(c.getValue() as number):'—'},
-    {accessorKey:'internalRpl',  header:'Int RPL',    cell:c=>c.row.original.leads>0?fmt$d(c.getValue() as number):'—'},
+    {accessorKey:'cpl',          header:'CPL',  cell:c=>c.row.original.leads>0?fmt$d(c.getValue() as number):'—'},
+    {accessorKey:'internalRpl',  header:'Int RPL', cell:c=>c.row.original.leads>0?fmt$d(c.getValue() as number):'—'},
     {accessorKey:'qualificationRate',header:'Qual %', cell:c=>c.row.original.leads>0?fmtPct(c.getValue() as number):'—'},
     {accessorKey:'leadToMeetingRate',header:'L2M %',  cell:c=>c.row.original.leads>0?fmtPct(c.getValue() as number):'—'},
     {accessorKey:'oneDayRate',   header:'1D Mtg %',   cell:c=>c.row.original.leads>0?fmtPct(c.getValue() as number):'—'},
     {accessorKey:'badLeadRate',  header:'Bad %',
       cell:c=>{
-        const v = c.getValue() as number
         if(c.row.original.leads===0) return <span className="muted">—</span>
-        return <span className={v>0.05?'danger':''}>{fmtPct(v)}</span>
+        return <span className={(c.getValue() as number)>0.05?'danger':''}>{fmtPct(c.getValue() as number)}</span>
       }},
-    {accessorKey:'dupRate',      header:'Dup %',      cell:c=>c.row.original.leads>0?fmtPct(c.getValue() as number):'—'},
+    {accessorKey:'dupRate', header:'Dup %', cell:c=>c.row.original.leads>0?fmtPct(c.getValue() as number):'—'},
   ],[activeDim])
 
-  const table = useReactTable({data:rows,columns:cols,state:{sorting},onSortingChange:setSorting,
+  const table = useReactTable({data,columns:cols,state:{sorting},onSortingChange:setSorting,
     getCoreRowModel:getCoreRowModel(),getSortedRowModel:getSortedRowModel(),
     getPaginationRowModel:getPaginationRowModel(),initialState:{pagination:{pageSize:50}}})
 
-  // Summary chart — top 8 by leads
-  const top8 = [...rows].sort((a,b)=>b.leads-a.leads).slice(0,8)
+  const top8 = [...data].sort((a,b)=>b.leads-a.leads).slice(0,8)
 
   return (
     <div className="page-stack">
       <div className="dim-tabs">
-        {dims.map(d=>(
+        {ALL_DIMS.map(d=>(
           <button key={d} className={`dim-tab${activeDim===d?' active':''}`} onClick={()=>setActiveDim(d)}>
             {DIM_LABELS[d]??d}
           </button>
@@ -819,7 +869,7 @@ function SegmentAnalysis({segments}:{segments:SegmentsRollup}) {
             </ResponsiveContainer>
           </div>
           <div className="card">
-            <h4>Internal ROAS by {DIM_LABELS[activeDim]??activeDim} (leads &gt; 0)</h4>
+            <h4>Int ROAS by {DIM_LABELS[activeDim]??activeDim}</h4>
             <ResponsiveContainer width="100%" height={200}>
               <ComposedChart data={top8.filter(r=>r.leads>0)} layout="vertical" margin={{left:8,right:8,top:0,bottom:0}}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" horizontal={false}/>
@@ -836,8 +886,10 @@ function SegmentAnalysis({segments}:{segments:SegmentsRollup}) {
 
       <div className="card" style={{overflowX:'auto'}}>
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:14}}>
-          <h3 style={{margin:0}}>{DIM_LABELS[activeDim]??activeDim} Breakdown <span style={{fontWeight:400,fontSize:12,color:'var(--text-muted)'}}>({rows.length} segments)</span></h3>
-          <span style={{fontSize:11,color:'var(--text-subtle)'}}>Sorted by leads desc · Green ROAS ≥ 130%</span>
+          <h3 style={{margin:0}}>{DIM_LABELS[activeDim]??activeDim} Breakdown
+            <span style={{fontWeight:400,fontSize:12,color:'var(--text-muted)'}}> ({data.length} segments)</span>
+          </h3>
+          <span style={{fontSize:11,color:'var(--text-subtle)'}}>Date filter applied · green ROAS ≥ 130%</span>
         </div>
         <table>
           <thead>{table.getHeaderGroups().map(hg=>(
