@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(awk -F, '{for\\(i=1;i<=NF;i++\\) if\\($i != \"\"\\) print i\": \"$i}')",
+      "Bash(python3 -c ' *)",
+      "Bash(python3 -c \"import openpyxl; print\\('openpyxl available'\\)\")",
+      "Bash(python3 -c \"import pandas; print\\('pandas available'\\)\")",
+      "Bash(python3 scripts/process_data.py)",
+      "Bash(python3 *)",
+      "Bash(npm run *)",
+      "Bash(curl -s http://localhost:5174/data/rollup.json)",
+      "Bash(curl -s http://localhost:5174/data/join_diagnostic.json)",
+      "Bash(curl -s http://localhost:5174/data/rejection_reasons.json)",
+      "Bash(curl -s http://localhost:5174/data/compliance_exceptions.json)",
+      "Bash(curl -s http://localhost:5174/)",
+      "Bash(curl -s http://localhost:5173/)",
+      "Bash(gh auth *)",
+      "Bash(curl *)",
+      "Bash(pip install *)",
+      "Bash(python scripts/process_data.py)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(git push *)",
+      "Bash(python -c ' *)",
+      "Bash(git rm *)"
+    ]
+  }
+}

@@ -1,0 +1,310 @@
+'normal' | Below is a pure design-system breakdown of the interface you showed — focusing on visual style, layout structure, spacing, typography, color system, hierarchy, 
+'normal' | I will avoid describing the specific content and instead focus entirely on the design language.
+'Heading 1' | Overall Design Style
+'Heading 3' | Modern SaaS Data Platform Aesthetic
+'normal' | The UI follows a modern analytics dashboard style commonly seen in high-end SaaS products such as:
+'normal' | Stripe Dashboard
+'normal' | Vercel Admin
+'normal' | Linear
+'normal' | Retool
+'normal' | Segment
+'normal' | Notion Analytics
+'normal' | Plausible
+'normal' | Supabase
+'normal' | The design language emphasizes:
+'normal' | • Clarity
+• Hierarchy
+• High data density without feeling crowded
+• Subtle motion and micro-interactions
+• Rounded minimal components
+• Neutral color palette wi
+'normal' | The result is a professional, enterprise-grade, calm interface.
+'Heading 1' | Layout System
+'Heading 3' | 3-Part Structural Layout
+'normal' | The UI follows a very consistent structural pattern:
+'normal' | | Sidebar Navigation | Main Content Area |
+'normal' | Inside the main content area:
+'normal' | Header Bar
+'normal' | Summary Metric Cards
+'normal' | Secondary Metric Cards
+'normal' | Large Visualization Panels
+'normal' | Supporting Detail Panels
+'normal' | This creates clear scanning zones.
+'Heading 1' | Spacing System
+'normal' | Spacing is extremely consistent and follows a 4px / 8px grid system.
+'normal' | Typical spacing values used:
+'normal' | Cards typically use:
+'normal' | padding: 16px – 20px
+'normal' | Sections are separated by 24–32px vertical rhythm.
+'normal' | The design relies heavily on breathing room.
+'normal' | Nothing feels cramped.
+'Heading 1' | Color Palette
+'normal' | The palette is neutral first with a single accent color.
+'Heading 3' | Background
+'normal' | Primary background:
+'normal' | #F8FAFC
+'normal' | or similar soft grey.
+'normal' | Cards:
+'normal' | #FFFFFF
+'normal' | Subtle contrast between page and cards.
+'Heading 3' | Border System
+'normal' | Borders are extremely subtle:
+'normal' | #E5E7EB
+'normal' | or
+'normal' | rgba(0,0,0,0.06)
+'normal' | Cards use:
+'normal' | border: 1px solid neutral-grey
+'normal' | border-radius: 10px–12px
+'normal' | This creates a soft modular layout.
+'Heading 3' | Accent Color
+'normal' | Primary accent is a calm blue tone.
+'normal' | Typical color:
+'normal' | #2563EB
+'normal' | or
+'normal' | #3B82F6
+'normal' | Used for:
+'normal' | • Graph lines
+• Buttons
+• Highlights
+• Interactive elements
+'normal' | The accent color is used sparingly.
+'Heading 1' | Typography
+'normal' | Typography is clean and neutral.
+'normal' | Most likely fonts:
+'Heading 3' | Primary UI Fonts
+'normal' | Inter
+'normal' | or
+'normal' | SF Pro Text
+'normal' | or
+'normal' | System UI stack
+'normal' | Example stack:
+'normal' | font-family:
+'normal' | Inter,
+'normal' | -apple-system,
+'normal' | BlinkMacSystemFont,
+'normal' | Segoe UI,
+'normal' | Roboto,
+'normal' | Helvetica,
+'normal' | Arial,
+'normal' | sans-serif
+'normal' | 
+'Heading 1' | Font Hierarchy
+'Heading 3' | Page Title
+'normal' | Weight: 600–700
+'normal' | Size:
+'normal' | 22px–26px
+'normal' | 
+'Heading 3' | Section Headers
+'normal' | Weight:
+'normal' | 600
+'normal' | Size:
+'normal' | 16px–18px
+'normal' | 
+'Heading 3' | Card Titles
+'normal' | Weight:
+'normal' | 500–600
+'normal' | Size:
+'normal' | 13px–14px
+'normal' | Uppercase or small caps sometimes used.
+'Heading 3' | Metric Numbers
+'normal' | Weight:
+'normal' | 600–700
+'normal' | Size:
+'normal' | 24px–32px
+'normal' | Large and easy to scan.
+'Heading 3' | Supporting Labels
+'normal' | Weight:
+'normal' | 400–500
+'normal' | Size:
+'normal' | 12px–13px
+'normal' | Color:
+'normal' | #6B7280
+'normal' | Muted grey.
+'Heading 1' | Card Design System
+'normal' | Cards are the core UI primitive.
+'normal' | Card styling:
+'normal' | background: white
+'normal' | border-radius: 12px
+'normal' | border: 1px solid #E5E7EB
+'normal' | padding: 16px
+'normal' | Optional hover effect:
+'normal' | box-shadow: 0 1px 2px rgba(0,0,0,0.05)
+'normal' | Cards contain:
+'normal' | Title
+'normal' | Primary Metric
+'normal' | Trend Indicator
+'normal' | Small Sparkline Chart
+'normal' | This pattern repeats across the entire interface.
+'Heading 1' | Graph Style
+'normal' | Graphs follow a minimalist financial dashboard style.
+'normal' | Characteristics:
+'normal' | • Thin lines
+• Smooth curves
+• No grid clutter
+• Minimal axes
+• Accent color line
+'normal' | Typical graph style:
+'normal' | stroke-width: 2
+'normal' | line color: accent blue
+'normal' | area fill: light gradient
+'normal' | Gradient fill example:
+'normal' | rgba(37,99,235,0.2)
+'normal' | to
+'normal' | rgba(37,99,235,0.02)
+'normal' | 
+'Heading 1' | Sidebar Navigation
+'normal' | Sidebar uses soft neutral background.
+'normal' | Typical color:
+'normal' | #F1F5F9
+'normal' | Width:
+'normal' | 240px
+'normal' | Structure:
+'normal' | Logo
+'normal' | Primary Navigation
+'normal' | Section Labels
+'normal' | Secondary Navigation
+'normal' | User Profile
+'normal' | Navigation items:
+'normal' | • Left icon
+• Text label
+• Active highlight
+'normal' | Active item style:
+'normal' | background: white
+'normal' | border-radius: 8px
+'normal' | font-weight: 600
+'normal' | Icons are simple line icons.
+'Heading 1' | Icons
+'normal' | Icon style is outline / minimal.
+'normal' | Likely icon libraries:
+'normal' | Lucide
+'normal' | Heroicons
+'normal' | Feather
+'normal' | Tabler
+'normal' | Characteristics:
+'normal' | • 1.5px stroke
+• monochrome
+• 16–20px size
+'Heading 1' | Buttons
+'normal' | Primary buttons:
+'normal' | background: accent blue
+'normal' | color: white
+'normal' | border-radius: 8px
+'normal' | padding: 8px 14px
+'normal' | font-weight: 500
+'normal' | Secondary buttons:
+'normal' | background: white
+'normal' | border: 1px solid #E5E7EB
+'normal' | 
+'Heading 1' | Data Visualization Panels
+'normal' | Large panels follow the same card system but:
+'normal' | • More vertical height
+• More padding
+• Internal layout grid
+'normal' | Typical padding:
+'normal' | 20px–24px
+'normal' | 
+'Heading 1' | Hierarchy Principles
+'normal' | The interface uses four main hierarchy levels.
+'Heading 3' | Level 1
+'normal' | Page Title
+'Heading 3' | Level 2
+'normal' | Metric Cards
+'Heading 3' | Level 3
+'normal' | Charts
+'Heading 3' | Level 4
+'normal' | Supporting panels
+'normal' | This allows instant scanning.
+'Heading 1' | Information Density
+'normal' | The design balances high data density with clarity.
+'normal' | Techniques used:
+'normal' | • grouped cards
+• consistent spacing
+• minimal borders
+• subtle typography hierarchy
+'Heading 1' | Rounded Corners
+'normal' | Standard radius:
+'normal' | 8px–12px
+'normal' | This gives the UI a friendly modern feel.
+'Heading 1' | Micro-interactions
+'normal' | Typical behaviors:
+'normal' | • hover elevation
+• subtle graph animation
+• button hover color shift
+'normal' | Nothing flashy.
+'normal' | Everything is fast and subtle.
+'Heading 1' | Design Philosophy
+'normal' | This UI follows five key principles:
+'Heading 3' | 1. Calm interfaces
+'normal' | Neutral colors reduce visual fatigue.
+'Heading 3' | 2. Data first
+'normal' | Numbers and trends are the focal point.
+'Heading 3' | 3. Modular components
+'normal' | Cards allow easy expansion.
+'Heading 3' | 4. Predictable structure
+'normal' | Every screen follows the same layout logic.
+'Heading 3' | 5. Low cognitive load
+'normal' | Minimal clutter.
+'Heading 1' | Design Pattern Summary
+'normal' | To recreate this style, always follow this structure:
+'normal' | Sidebar (240px)
+'normal' | Main Content
+'normal' |    Header
+'normal' |    Metric Cards Grid
+'normal' |    Secondary Cards
+'normal' |    Large Data Panels
+'normal' |    Supporting Panels
+'normal' | Spacing:
+'normal' | 8px grid system
+'normal' | Components:
+'normal' | Cards
+'normal' | Charts
+'normal' | Metric tiles
+'normal' | Data panels
+'normal' | Typography:
+'normal' | Inter
+'normal' | Clear hierarchy
+'normal' | Muted labels
+'normal' | Bold metrics
+'normal' | Colors:
+'normal' | Neutral grey system
+'normal' | Single accent blue
+'normal' | White cards
+'normal' | Soft borders
+'normal' | 
+'Heading 1' | Prompt Template You Can Reuse for Lovable
+'normal' | You can paste something like this:
+'normal' | Design a modern SaaS analytics dashboard UI.
+'normal' | Style inspiration: Stripe, Vercel, Linear, Segment dashboards.
+'normal' | Use a calm neutral interface with white card components on a soft grey background.
+'normal' | Typography:
+'normal' | Inter font family with strong hierarchy:
+'normal' | - Page title: 24px semi-bold
+'normal' | - Section headers: 16px medium
+'normal' | - Metrics: 28px bold
+'normal' | - Labels: 12px muted grey
+'normal' | Layout:
+'normal' | - Left sidebar navigation (240px)
+'normal' | - Main dashboard content area
+'normal' | - Card-based modular grid layout
+'normal' | Spacing:
+'normal' | Use an 8px spacing system with consistent padding (16px cards, 24px section spacing).
+'normal' | Cards:
+'normal' | - White background
+'normal' | - Subtle border (#E5E7EB)
+'normal' | - Rounded corners (12px)
+'normal' | - Soft shadows
+'normal' | Charts:
+'normal' | - Minimalist sparkline style
+'normal' | - Thin accent color lines
+'normal' | - Soft gradient area fills
+'normal' | - No heavy gridlines
+'normal' | Colors:
+'normal' | - Background: soft neutral (#F8FAFC)
+'normal' | - Cards: white
+'normal' | - Borders: light grey (#E5E7EB)
+'normal' | - Accent: calm blue (#3B82F6)
+'normal' | Icons:
+'normal' | Outline icons (Lucide or Heroicons style).
+'normal' | Design principles:
+'normal' | Clean, modular, calm, data-dense but uncluttered.
+'normal' | 
