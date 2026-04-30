@@ -168,7 +168,7 @@ print('Pass 1: Reading ping_post_data...')
 token_to_ping        = {}
 post_accepted_tokens = {}   # token -> details for every post-accepted ping
 ping_agg      = defaultdict(zero_ping)   # (date, src, pub, campaign, zip_tier) -> ping metrics
-seg_ping      = defaultdict(lambda: dict(pings=0, pings_accepted=0))  # (date, dim, val)
+seg_ping      = defaultdict(lambda: dict(pings=0, pings_accepted=0))  # (date, src, dim, val)
 
 total_ping_rows = 0
 with open(PING_CSV, newline='', encoding='utf-8') as f:
@@ -183,6 +183,13 @@ with open(PING_CSV, newline='', encoding='utf-8') as f:
         date_str = ts[:10] if ts else ''
         if not date_str:
             continue
+
+        try:
+            _ts_dt = datetime.strptime(ts[:19], '%Y-%m-%d %H:%M:%S') if len(ts) >= 19 else None
+        except Exception:
+            _ts_dt = None
+        hour_val = f'{_ts_dt.hour:02d}:00' if _ts_dt else 'Unknown'
+        dow_val  = _ts_dt.strftime('%A') if _ts_dt else 'Unknown'
 
         pub      = row.get('publisher_id','').strip()
         campaign = row.get('campaign_id','').strip() or 'Unknown'
@@ -233,15 +240,16 @@ with open(PING_CSV, newline='', encoding='utf-8') as f:
         u_type  = row.get('user_type','').strip().title() or 'Unknown'
         domain  = get_domain(row.get('website_url',''))
 
-        # Segment ping counters keyed by (date, dim, val)
+        # Segment ping counters keyed by (date, src, dim, val)
         for dim, val in [
             ('device_type', d_type), ('device_os', d_os),
             ('browser', browser), ('state', state),
             ('user_type', u_type), ('website_url', domain),
+            ('hour_of_day', hour_val), ('day_of_week', dow_val),
         ]:
-            seg_ping[(date_str, dim, val)]['pings'] += 1
+            seg_ping[(date_str, src, dim, val)]['pings'] += 1
             if ping_accepted:
-                seg_ping[(date_str, dim, val)]['pings_accepted'] += 1
+                seg_ping[(date_str, src, dim, val)]['pings_accepted'] += 1
 
         # Build token index for join
         token = row.get('promise_token','').strip()
@@ -261,6 +269,8 @@ with open(PING_CSV, newline='', encoding='utf-8') as f:
                 'browser':     browser,
                 'user_type':   u_type,
                 'website_url': domain,
+                'hour_of_day': hour_val,
+                'day_of_week': dow_val,
                 'ping_price':  float(row.get('ping_price','0') or '0'),
                 'trusted_form_url': row.get('trusted_form_url','').strip(),
                 'tcpa_text':   row.get('tcpa_text','').strip(),
@@ -293,7 +303,7 @@ print(f'  Tokens indexed   : {len(token_to_ping):,}')
 # ── Pass 2: join revenue_leads_plus ────────────────────────────────────────────
 print('Pass 2: Reading revenue_leads_plus and joining...')
 lead_agg  = defaultdict(zero_lead)    # (date, src, pub, campaign, zip_tier) -> lead metrics
-seg_lead  = defaultdict(zero_lead)    # (date, dim, val) -> lead metrics
+seg_lead  = defaultdict(zero_lead)    # (date, src, dim, val) -> lead metrics
 
 compliance_exceptions = []
 total_leads = 0
@@ -381,14 +391,17 @@ with open(LEADS_CSV, newline='', encoding='utf-8') as f:
                 'email': lead_email, 'phone_number': lead_phone,
             })
 
-        # Segment lead metrics keyed by (date, dim, val)
-        lead_date = ping['date']
+        # Segment lead metrics keyed by (date, src, dim, val)
+        lead_date  = ping['date']
+        lead_src   = ping['source_id']
         for dim, val in [
             ('device_type', ping['device_type']), ('device_os', ping['device_os']),
             ('browser', ping['browser']), ('state', ping['state']),
             ('user_type', ping['user_type']), ('website_url', ping['website_url']),
+            ('hour_of_day', ping.get('hour_of_day', 'Unknown')),
+            ('day_of_week', ping.get('day_of_week', 'Unknown')),
         ]:
-            update_metrics(seg_lead[(lead_date, dim, val)], ping['ping_price'], rev, cl, created_str, lead_date, call_count)
+            update_metrics(seg_lead[(lead_date, lead_src, dim, val)], ping['ping_price'], rev, cl, created_str, lead_date, call_count)
 
 total_posts_accepted = sum(ag.get('posts_accepted', 0) for ag in ping_agg.values())
 unique_compliance_leads = len(set(e['utm_content'] for e in compliance_exceptions))
@@ -443,19 +456,21 @@ for key in sorted(all_keys):
 
 # ── Build segments_daily ───────────────────────────────────────────────────────
 print('Building segments_daily...')
-DIMENSIONS = ['device_type', 'device_os', 'browser', 'state', 'user_type', 'website_url']
+DIMENSIONS = ['device_type', 'device_os', 'browser', 'state', 'user_type', 'website_url',
+              'hour_of_day', 'day_of_week']
 
 all_seg_keys = set(seg_ping.keys()) | set(seg_lead.keys())
 segments_daily = []
-for (date_str, dim, val) in sorted(all_seg_keys):
+for (date_str, src, dim, val) in sorted(all_seg_keys):
     if dim not in DIMENSIONS:
         continue
-    p = seg_ping.get((date_str, dim, val), {})
-    l = seg_lead.get((date_str, dim, val), {})
+    p = seg_ping.get((date_str, src, dim, val), {})
+    l = seg_lead.get((date_str, src, dim, val), {})
     if p.get('pings', 0) == 0 and l.get('leads', 0) == 0:
         continue
     segments_daily.append({
         'date':           date_str,
+        'sourceId':       int(src) if src.isdigit() else 0,
         'dim':            dim,
         'value':          val,
         'pings':          p.get('pings', 0),
