@@ -170,6 +170,10 @@ post_accepted_tokens = {}   # token -> details for every post-accepted ping
 ping_agg      = defaultdict(zero_ping)   # (date, src, pub, campaign, zip_tier) -> ping metrics
 seg_ping      = defaultdict(lambda: dict(pings=0, pings_accepted=0))  # (date, src, dim, val)
 
+# RPL model: aggregate ping_meta_predicted_rpl by segment dimension
+rpl_pred_agg  = defaultdict(lambda: dict(total=0.0, count=0))  # (dim, val) -> stats
+total_pings_with_pred = 0
+
 total_ping_rows = 0
 with open(PING_CSV, newline='', encoding='utf-8') as f:
     reader = csv.DictReader(f)
@@ -251,11 +255,38 @@ with open(PING_CSV, newline='', encoding='utf-8') as f:
             if ping_accepted:
                 seg_ping[(date_str, src, dim, val)]['pings_accepted'] += 1
 
+        # Aggregate ping_meta_predicted_rpl by segment
+        pred_rpl_str = row.get('ping_meta_predicted_rpl', '').strip()
+        if pred_rpl_str:
+            try:
+                pred_rpl_val = float(pred_rpl_str)
+                total_pings_with_pred += 1
+                src_name = CO_REG_SOURCES.get(src, src)
+                for dim, val in [
+                    ('source',      src_name),
+                    ('zip_tier',    zip_tier),
+                    ('state',       state),
+                    ('device_type', d_type),
+                    ('user_type',   u_type),
+                    ('hour_of_day', hour_val),
+                    ('day_of_week', dow_val),
+                    ('campaign',    campaign),
+                ]:
+                    rpl_pred_agg[(dim, val)]['total'] += pred_rpl_val
+                    rpl_pred_agg[(dim, val)]['count'] += 1
+            except (ValueError, TypeError):
+                pass
+
         # Build token index for join
         token = row.get('promise_token','').strip()
         ping_email = row.get('email','').strip()
         ping_phone = row.get('phone_number','').strip()
         if token and ping_accepted:
+            pred_rpl_raw = row.get('ping_meta_predicted_rpl', '').strip()
+            try:
+                model_a_val = float(pred_rpl_raw) if pred_rpl_raw else None
+            except (ValueError, TypeError):
+                model_a_val = None
             token_to_ping[token] = {
                 'date':        date_str,
                 'source_id':   src,
@@ -276,6 +307,7 @@ with open(PING_CSV, newline='', encoding='utf-8') as f:
                 'tcpa_text':   row.get('tcpa_text','').strip(),
                 'email':       ping_email,
                 'phone_number': ping_phone,
+                'model_a_prediction': model_a_val,
             }
         # Track all post-accepted tokens for unmatched-ping export
         if token and post_accepted:
@@ -552,11 +584,78 @@ for e in compliance_exceptions:
         seen[k]['issue']   = seen[k]['issues']   # keep 'issue' field for compat
 compliance_deduped = list(seen.values())
 
+rpl_model = {
+    'coverage': {
+        'total_pings': total_ping_rows,
+        'pings_with_prediction': total_pings_with_pred,
+        'coverage_pct': round(total_pings_with_pred / max(total_ping_rows, 1), 4),
+    },
+    'by_segment': sorted([
+        {
+            'dim':                  dim,
+            'value':                val,
+            'predicted_rpl_mean':   round(stats['total'] / stats['count'], 4),
+            'predicted_rpl_count':  stats['count'],
+        }
+        for (dim, val), stats in rpl_pred_agg.items()
+        if stats['count'] >= 5 and val not in ('Unknown', '')
+    ], key=lambda x: (x['dim'], -x['predicted_rpl_count'])),
+}
+
+# ── Per-lead Model A vs Actual RPL comparison ─────────────────────────────────
+# One record per bought lead: model_a_prediction (ping_meta_predicted_rpl at
+# bid time) vs realised actual_rpl (expected_revenue / 1 lead).
+# model_b_prediction is left null here; compare_rpl_models.py fills it when
+# AWS credentials are available.
+print('Building rpl_model_comparison...')
+rpl_comparison_rows = []
+with open(LEADS_CSV, newline='', encoding='utf-8') as f:
+    reader = csv.DictReader(f)
+    for row in reader:
+        utm = row.get('utm_content', '').strip()
+        if not utm or utm not in token_to_ping:
+            continue
+        ping = token_to_ping[utm]
+        rev_str = row.get('expected_revenue', '').strip()
+        try:
+            actual_revenue = float(rev_str) if rev_str else 0.0
+        except (ValueError, TypeError):
+            actual_revenue = 0.0
+        actual_rpl = actual_revenue  # one lead per row
+
+        model_a_raw = ''
+        # ping_meta_predicted_rpl is not stored in token_to_ping — re-read via
+        # a second indexed lookup built during Pass 1 (see below)
+        model_a = ping.get('model_a_prediction')
+
+        variance = round(actual_rpl - model_a, 4) if model_a is not None else None
+        variance_pct = round((actual_rpl - model_a) / model_a, 4) if model_a else None
+
+        rpl_comparison_rows.append({
+            'promise_token':      utm,
+            'lead_id':            row.get('id', ''),
+            'date':               ping['date'],
+            'source_name':        CO_REG_SOURCES.get(ping['source_id'], ping['source_id']),
+            'publisher_id':       ping['publisher_id'],
+            'campaign_id':        ping['campaign_id'],
+            'zip_tier':           ping['zip_tier'],
+            'state':              ping['state'],
+            'device_type':        ping['device_type'],
+            'furthest_stage':     row.get('furthest_stage', '').strip(),
+            'model_a_prediction': model_a,
+            'model_b_prediction': None,
+            'actual_rpl':         actual_rpl,
+            'variance':           variance,
+            'variance_pct':       variance_pct,
+        })
+
 write_json('rollup.json',                rollup_rows)
 write_json('join_diagnostic.json',       join_diagnostic)
 write_json('compliance_exceptions.json', compliance_deduped)
 write_json('rejection_reasons.json',     rejection_reasons)
 write_json('segments_daily.json',        segments_daily)
 write_json('unmatched_pings.json',       unmatched_pings)
+write_json('rpl_model.json',             rpl_model)
+write_json('rpl_model_comparison.json',  rpl_comparison_rows)
 
 print('\nDone.')
